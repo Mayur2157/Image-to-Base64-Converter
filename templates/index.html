@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Image to Base64 Converter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+    <div class="bg-white p-8 rounded-lg shadow-md w-full max-w-4xl">
+        <h1 class="text-2xl font-bold mb-8 text-center">Image &lt;-&gt; Base64 Converter</h1>
+        <div class="flex flex-col md:flex-row gap-8">
+            <!-- Encoder (Image to Base64) -->
+            <div class="flex-1">
+                <h2 class="text-lg font-semibold mb-4">Convert Image to Base64</h2>
+                <form id="uploadForm" enctype="multipart/form-data" class="space-y-4">
+                    <div>
+                        <input type="file" id="fileInput" name="file" 
+                               accept="image/*" 
+                               class="block w-full text-sm text-gray-500
+                                      file:mr-4 file:py-2 file:px-4
+                                      file:rounded-md file:border-0
+                                      file:text-sm file:font-semibold
+                                      file:bg-blue-50 file:text-blue-700
+                                      hover:file:bg-blue-100">
+                    </div>
+                    <button type="submit" 
+                            class="w-full bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600
+                                   transition duration-300">
+                        Convert to Base64
+                    </button>
+                </form>
+                <div id="encodeResult" class="mt-6 hidden">
+                    <h2 class="text-lg font-semibold mb-2">Result:</h2>
+                    <div class="mb-4">
+                        <img id="encodePreviewImage" class="max-w-full h-auto rounded" alt="Converted image">
+                    </div>
+                    <textarea id="base64Output" 
+                              class="w-full h-32 p-2 border rounded-md text-sm bg-gray-50"
+                              readonly></textarea>
+                    <button id="copyButton" 
+                            class="mt-2 bg-green-500 text-white py-2 px-4 rounded-md hover:bg-green-600
+                                   transition duration-300">
+                        Copy to Clipboard
+                    </button>
+                </div>
+            </div>
+            <!-- Decoder (Base64 to Image) -->
+            <div class="flex-1">
+                <h2 class="text-lg font-semibold mb-4">Convert Base64 to Image</h2>
+                <form id="decodeForm" class="space-y-4">
+                    <div>
+                        <textarea id="base64Input" 
+                                  name="base64_string"
+                                  placeholder="Paste your base64 string here"
+                                  class="w-full h-32 p-2 border rounded-md text-sm bg-gray-50"></textarea>
+                    </div>
+                    <button type="submit" 
+                            class="w-full bg-blue-500 text-white py-2 px-4 rounded-md hover:bg-blue-600
+                                   transition duration-300">
+                        Decode to Image
+                    </button>
+                </form>
+                <div id="decodeResult" class="mt-6 hidden">
+                    <h2 class="text-lg font-semibold mb-2">Decoded Image:</h2>
+                    <div class="mb-4">
+                        <img id="decodePreviewImage" class="max-w-full h-auto rounded" alt="Decoded image">
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="error" class="mt-4 text-red-500 hidden"></div>
+    </div>
+
+    <script>
+        // Handle image to base64 conversion
+        const uploadForm = document.getElementById('uploadForm');
+        const encodeResultDiv = document.getElementById('encodeResult');
+        const errorDiv = document.getElementById('error');
+        const base64Output = document.getElementById('base64Output');
+        const encodePreviewImage = document.getElementById('encodePreviewImage');
+        const copyButton = document.getElementById('copyButton');
+
+        uploadForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            encodeResultDiv.classList.add('hidden');
+            decodeResultDiv.classList.add('hidden');
+            errorDiv.classList.add('hidden');
+
+            const formData = new FormData(uploadForm);
+            
+            try {
+                const response = await fetch('/convert', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    base64Output.value = data.base64_string;
+                    // Add data URI prefix for image preview
+                    const fileInput = document.getElementById('fileInput');
+                    const extension = fileInput.files[0].name.split('.').pop().toLowerCase();
+                    const mime_type = `image/${extension === 'jpg' ? 'jpeg' : extension}`;
+                    encodePreviewImage.src = `data:${mime_type};base64,${data.base64_string}`;
+                    encodeResultDiv.classList.remove('hidden');
+                } else {
+                    errorDiv.textContent = data.error || 'Failed to convert image';
+                    errorDiv.classList.remove('hidden');
+                }
+            } catch (err) {
+                errorDiv.textContent = 'An error occurred: ' + err.message;
+                errorDiv.classList.remove('hidden');
+            }
+        });
+
+        copyButton.addEventListener('click', () => {
+            base64Output.select();
+            document.execCommand('copy');
+            copyButton.textContent = 'Copied!';
+            setTimeout(() => {
+                copyButton.textContent = 'Copy to Clipboard';
+            }, 2000);
+        });
+
+        // Handle base64 to image decoding
+        const decodeForm = document.getElementById('decodeForm');
+        const decodeResultDiv = document.getElementById('decodeResult');
+        const decodePreviewImage = document.getElementById('decodePreviewImage');
+        const base64Input = document.getElementById('base64Input');
+
+        decodeForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            encodeResultDiv.classList.add('hidden');
+            decodeResultDiv.classList.add('hidden');
+            errorDiv.classList.add('hidden');
+
+            const base64String = base64Input.value.trim();
+            
+            try {
+                const response = await fetch('/decode', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ base64_string: base64String })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    decodePreviewImage.src = data.base64_string;
+                    decodeResultDiv.classList.remove('hidden');
+                } else {
+                    errorDiv.textContent = data.error || 'Failed to decode image';
+                    errorDiv.classList.remove('hidden');
+                }
+            } catch (err) {
+                errorDiv.textContent = 'An error occurred: ' + err.message;
+                errorDiv.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
