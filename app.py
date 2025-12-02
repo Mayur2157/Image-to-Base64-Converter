@@ -1,15 +1,3 @@
-'''
-Application: Image Base64 Converter
-
-Description: A Flask web application that allows users to upload images and convert them to base64 strings, as well as decode base64 strings back to images.
-
-Dependencies:
-- Flask
-- Pillow
-
-Developer: Shreyas B - 31371
-'''
-
 from flask import Flask, request, render_template, jsonify
 import base64
 from io import BytesIO
